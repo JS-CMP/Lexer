@@ -377,11 +377,53 @@ std::ostringstream& WithStmt::transpile(std::ostringstream& os, TranspileContext
 }
 
 std::ostringstream& SwitchStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    throw std::runtime_error("switch statement is not supported in transpilation for now - use if-else instead.");
+    static size_t counter = 0;
+    std::string swVar = "_js_cmp_sw" + std::to_string(counter);
+    std::string matchVar = "_js_cmp_sw_match" + std::to_string(counter);
+    counter++;
+
+    int defaultIndex = -1;
+    for (size_t i = 0; i < cases.size(); i++) {
+        SwitchCaseStmt* cs = dynamic_cast<SwitchCaseStmt*>(cases[i].get());
+        if (cs && cs->test == nullptr) { defaultIndex = static_cast<int>(i); break; }
+    }
+
+    os << std::string(indent, ' ') << "{\n";
+    os << std::string(indent + 4, ' ') << "JS::Any " << swVar << " = ";
+    discriminant->transpile(os, ctx, indent + 4);
+    os << ";\n";
+    os << std::string(indent + 4, ' ') << "int " << matchVar << " = -1;\n";
+
+    for (size_t i = 0; i < cases.size(); i++) {
+        SwitchCaseStmt* cs = dynamic_cast<SwitchCaseStmt*>(cases[i].get());
+        if (cs && cs->test) {
+            os << std::string(indent + 4, ' ') << "if (" << matchVar << " == -1 && " << swVar << " strictEq (";
+            cs->test->transpile(os, ctx, indent + 4);
+            os << ")) " << matchVar << " = " << i << ";\n";
+        }
+    }
+
+    if (defaultIndex >= 0) {
+        os << std::string(indent + 4, ' ') << "if (" << matchVar << " == -1) " << matchVar << " = " << defaultIndex << ";\n";
+    }
+
+    os << std::string(indent + 4, ' ') << "switch (" << matchVar << ") {\n";
+    for (size_t i = 0; i < cases.size(); i++) {
+        SwitchCaseStmt* cs = dynamic_cast<SwitchCaseStmt*>(cases[i].get());
+        if (cs) {
+            os << std::string(indent + 8, ' ') << "case " << i << ":\n";
+            for (const auto& stmt : cs->consequent) {
+                stmt->transpile(os, ctx, indent + 8);
+            }
+        }
+    }
+    os << std::string(indent + 4, ' ') << "}\n";
+    os << std::string(indent, ' ') << "}\n";
+    return os;
 }
 
 std::ostringstream& SwitchCaseStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    throw std::runtime_error("switch case statement is not supported in transpilation for now - use if-else instead.");
+    return os;
 }
 
 std::ostringstream& LabeledStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
