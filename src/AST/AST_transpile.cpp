@@ -803,21 +803,39 @@ std::ostringstream& ThrowStmt::transpile(std::ostringstream& os, TranspileContex
 }
 
 std::ostringstream& TryStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    os << std::string(indent, ' ') << "try ";
-    block->transpile(os, ctx, indent);
-    if (handler) {
-        os << std::string(indent, ' ') << " catch (";
-        if (!param.empty()) {
-            os << "JS::Any& " << param;
-        } else {
-            os << "...";
-        }
-        os << ") ";
-        handler->transpile(os, ctx, indent);
-    }
     if (finalizer) {
-        os << " /* finally not directly supported - using scope guard pattern */\n";
-        finalizer->transpile(os, ctx, indent);
+        os << std::string(indent, ' ') << "{\n";
+        os << std::string(indent + 4, ' ') << "FinallyGuard _finally{ [&]() {\n";
+        finalizer->transpile(os, ctx, indent + 8);
+        os << std::string(indent + 4, ' ') << "}};\n";
+        if (handler) {
+            os << std::string(indent + 4, ' ') << "try ";
+            block->transpile(os, ctx, indent + 4);
+            os << std::string(indent + 4, ' ') << " catch (";
+            if (!param.empty()) {
+                os << "JS::Any& " << param;
+            } else {
+                os << "...";
+            }
+            os << ") ";
+            handler->transpile(os, ctx, indent + 4);
+        } else {
+            block->transpile(os, ctx, indent + 4);
+        }
+        os << std::string(indent, ' ') << "}\n";
+    } else {
+        os << std::string(indent, ' ') << "try ";
+        block->transpile(os, ctx, indent);
+        if (handler) {
+            os << std::string(indent, ' ') << " catch (";
+            if (!param.empty()) {
+                os << "JS::Any& " << param;
+            } else {
+                os << "...";
+            }
+            os << ") ";
+            handler->transpile(os, ctx, indent);
+        }
     }
     return os;
 }
