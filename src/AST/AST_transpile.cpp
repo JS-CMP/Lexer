@@ -515,44 +515,100 @@ std::ostringstream& IfStmt::transpile(std::ostringstream& os, TranspileContext& 
 }
 
 std::ostringstream& WhileStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
+    std::string continueLabel;
+    if (!ctx.currentLoopLabel.empty()) {
+        continueLabel = ctx.currentLoopLabel + "_continue";
+        ctx.currentLoopLabel.clear();
+    }
     os << "while (";
     test->transpile(os, ctx, 0);
     os << ") ";
-    body->transpile(os, ctx, indent);
+    if (continueLabel.empty()) {
+        body->transpile(os, ctx, indent);
+    } else {
+        os << "{\n";
+        body->transpile(os, ctx, indent + 4);
+        os << std::string(indent + 4, ' ') << continueLabel << ": ;\n";
+        os << std::string(indent, ' ') << "}\n";
+    }
     return os;
 }
 
 std::ostringstream& DoWhileStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
+    std::string continueLabel;
+    if (!ctx.currentLoopLabel.empty()) {
+        continueLabel = ctx.currentLoopLabel + "_continue";
+        ctx.currentLoopLabel.clear();
+    }
     os << std::string(indent, ' ') << "do ";
-    body->transpile(os, ctx, indent);
-    os << std::string(indent, ' ') << "while (";
+    if (continueLabel.empty()) {
+        body->transpile(os, ctx, indent);
+    } else {
+        os << "{\n";
+        body->transpile(os, ctx, indent + 4);
+        os << std::string(indent + 4, ' ') << continueLabel << ": ;\n";
+        os << std::string(indent, ' ') << "} ";
+    }
+    os << "while (";
     test->transpile(os, ctx, 0);
     os << ");\n";
     return os;
 }
 
 std::ostringstream& ForStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    os << std::string(indent, ' ') << "for (";
-    if (init) {
-        init->transpile(os, ctx, 0);
-    } else {
+    std::string continueLabel;
+    if (!ctx.currentLoopLabel.empty()) {
+        continueLabel = ctx.currentLoopLabel + "_continue";
+        ctx.currentLoopLabel.clear();
+    }
+
+    if (continueLabel.empty()) {
+        os << std::string(indent, ' ') << "for (";
+        if (init) {
+            init->transpile(os, ctx, 0);
+        } else {
+            os << "; ";
+        }
+        if (os.str().back() == '\n') {
+            std::string str = os.str();
+            str.pop_back();
+            os.str("");
+            os << str << " ";
+        }
+        if (test) {
+            test->transpile(os, ctx, indent);
+        }
         os << "; ";
+        if (update) {
+            update->transpile(os, ctx, indent);
+        }
+        os << ") ";
+        body->transpile(os, ctx, indent);
+    } else {
+        os << std::string(indent, ' ') << "for (";
+        if (init) {
+            init->transpile(os, ctx, 0);
+        } else {
+            os << "; ";
+        }
+        if (os.str().back() == '\n') {
+            std::string str = os.str();
+            str.pop_back();
+            os.str("");
+            os << str << " ";
+        }
+        if (test) {
+            test->transpile(os, ctx, indent);
+        }
+        os << "; ) {\n";
+        body->transpile(os, ctx, indent + 4);
+        os << std::string(indent + 4, ' ') << continueLabel << ": ";
+        if (update) {
+            update->transpile(os, ctx, indent + 4);
+        }
+        os << ";\n";
+        os << std::string(indent, ' ') << "}\n";
     }
-    if (os.str().back() == '\n') {
-        std::string str = os.str();
-        str.pop_back();
-        os.str("");
-        os << str << " ";
-    }
-    if (test) {
-        test->transpile(os, ctx, indent);
-    }
-    os << "; ";
-    if (update) {
-        update->transpile(os, ctx, indent);
-    }
-    os << ") ";
-    body->transpile(os, ctx, indent);
     return os;
 }
 
@@ -571,6 +627,12 @@ std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContex
 
     */
 
+    std::string continueLabel;
+    if (!ctx.currentLoopLabel.empty()) {
+        continueLabel = ctx.currentLoopLabel + "_continue";
+        ctx.currentLoopLabel.clear();
+    }
+
     std::string keysVar = "_js_cmp_keys" + std::to_string(varCounter);
     std::string indexVar = "_js_cmp_i" + std::to_string(varCounter);
     std::string keysLenVar = "_js_cmp_keys_len" + std::to_string(varCounter);
@@ -588,7 +650,6 @@ std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContex
         os << std::string(indent + 8, ' ') << "JS::Any " << varDecl->name;
     } else {
         left->transpile(os, ctx, indent + 8);
-        // check if there is ;\n at the end and remove it
         std::string str = os.str();
         if (str.size() >= 2 && str.substr(str.size() - 2) == ";\n") {
             str.erase(str.size() - 2);
@@ -598,26 +659,37 @@ std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContex
     }
     os << " = " << keysVar << "[std::to_string(" << indexVar << ")];\n";
     body->transpile(os, ctx, indent + 8);
+    if (!continueLabel.empty()) {
+        os << std::string(indent + 8, ' ') << continueLabel << ": ;\n";
+    }
     os << std::string(indent + 4, ' ') << "}\n";
     os << std::string(indent, ' ') << "}\n";
     return os;
 }
 
 std::ostringstream& ContinueStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    os << std::string(indent, ' ') << "continue";
     if (!label.empty()) {
-        os << " /* label: " << label << " JS_CMP does not support labeled continue for now */";
+        for (auto it = ctx.labelStack.rbegin(); it != ctx.labelStack.rend(); ++it) {
+            if (*it == label) {
+                os << std::string(indent, ' ') << "goto " << label << "_continue;\n";
+                return os;
+            }
+        }
     }
-    os << ";\n";
+    os << std::string(indent, ' ') << "continue;\n";
     return os;
 }
 
 std::ostringstream& BreakStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    os << std::string(indent, ' ') << "break";
     if (!label.empty()) {
-        os << " /* label: " << label << " JS_CMP does not support labeled break for now */";
+        for (auto it = ctx.labelStack.rbegin(); it != ctx.labelStack.rend(); ++it) {
+            if (*it == label) {
+                os << std::string(indent, ' ') << "goto " << label << "_exit;\n";
+                return os;
+            }
+        }
     }
-    os << ";\n";
+    os << std::string(indent, ' ') << "break;\n";
     return os;
 }
 
@@ -700,9 +772,17 @@ std::ostringstream& SwitchCaseStmt::transpile(std::ostringstream& os, TranspileC
 }
 
 std::ostringstream& LabeledStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    os << label << ":\n";
-    os << std::string(indent, ' ');
+    bool isLoop = dynamic_cast<WhileStmt*>(body.get()) ||
+                  dynamic_cast<DoWhileStmt*>(body.get()) ||
+                  dynamic_cast<ForStmt*>(body.get()) ||
+                  dynamic_cast<ForInStmt*>(body.get());
+    std::string savedLoopLabel = ctx.currentLoopLabel;
+    if (isLoop) ctx.currentLoopLabel = label;
+    ctx.labelStack.push_back(label);
     body->transpile(os, ctx, indent);
+    ctx.labelStack.pop_back();
+    ctx.currentLoopLabel = savedLoopLabel;
+    os << std::string(indent, ' ') << label << "_exit: ;\n";
     return os;
 }
 

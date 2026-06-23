@@ -34,6 +34,8 @@ struct Scope {
 struct TranspileContext {
     Scope* currentScope = nullptr;
     std::vector<std::string> withObjectStack;
+    std::vector<std::string> labelStack;
+    std::string currentLoopLabel;
 };
 
 class Node {

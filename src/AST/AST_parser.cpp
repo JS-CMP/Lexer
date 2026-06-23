@@ -320,9 +320,9 @@ Stmt::Ptr ContinueStmt::parse(Parser& parser) {
     if (parser.peek().type == TK_EOL || parser.match(TK_SEMICOLON)) {
         return std::make_unique<ContinueStmt>(std::string());
     }
-    parser.consume(TK_IDENTIFIER, "ContinueStmt", "Expected label after 'continue'.");
+    Token labelTok = parser.consume(TK_IDENTIFIER, "ContinueStmt", "Expected label after 'continue'.");
     parser.expectSemicolon("ContinueStmt", "Expected ';' after continue statement.");
-    return std::make_unique<ContinueStmt>(parser.previous().value);
+    return std::make_unique<ContinueStmt>(labelTok.value);
 }
 
 Stmt::Ptr BreakStmt::parse(Parser& parser) {
@@ -330,9 +330,9 @@ Stmt::Ptr BreakStmt::parse(Parser& parser) {
     if (parser.peek().type == TK_EOL || parser.match(TK_SEMICOLON)) {
         return std::make_unique<BreakStmt>(std::string());
     }
-    parser.consume(TK_IDENTIFIER, "BreakStmt", "Expected label after 'break'.");
+    Token labelTok = parser.consume(TK_IDENTIFIER, "BreakStmt", "Expected label after 'break'.");
     parser.expectSemicolon("BreakStmt", "Expected ';' after break statement.");
-    return std::make_unique<BreakStmt>(parser.previous().value);
+    return std::make_unique<BreakStmt>(labelTok.value);
 }
 
 Stmt::Ptr ReturnStmt::parse(Parser& parser) {
