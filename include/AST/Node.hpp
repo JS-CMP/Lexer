@@ -33,6 +33,7 @@ struct Scope {
 
 struct TranspileContext {
     Scope* currentScope = nullptr;
+    std::vector<std::string> withObjectStack;
 };
 
 class Node {

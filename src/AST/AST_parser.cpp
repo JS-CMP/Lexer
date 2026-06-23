@@ -356,7 +356,12 @@ Stmt::Ptr ThrowStmt::parse(Parser& parser) {
 }
 
 Stmt::Ptr WithStmt::parse(Parser& parser) {
-    throw ParseError("[WithStmt] 'with' statements are not supported due to Strict Mode restrictions.");
+    parser.consume(TK_WITH, "WithStmt", "Expected 'with' keyword.");
+    parser.consume(TK_LPAREN, "WithStmt", "Expected '(' after 'with'.");
+    Expr::Ptr object = parser.parseExpression();
+    parser.consume(TK_RPAREN, "WithStmt", "Expected ')' after with expression.");
+    Stmt::Ptr body = parser.parseStatement();
+    return std::make_unique<WithStmt>(std::move(object), std::move(body));
 }
 
 Stmt::Ptr SwitchStmt::parse(Parser& parser) {

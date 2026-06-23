@@ -1,6 +1,7 @@
 #include "../../include/AST/AST.hpp"
 
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Lexer::AST {
 
@@ -77,6 +78,33 @@ std::ostringstream& Object::transpile(std::ostringstream& os, TranspileContext& 
 }
 
 std::ostringstream& Identifier::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
+    if (!ctx.withObjectStack.empty()) {
+        bool isDeclared = false;
+        Scope* s = ctx.currentScope;
+        while (s) {
+            if (s->vars.count(name)) { isDeclared = true; break; }
+            s = s->parent;
+        }
+        if (!isDeclared) {
+            static const std::unordered_set<std::string> globals = {
+                "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                "Math", "JSON", "console", "assert", "global",
+                "NaN", "Infinity", "undefined",
+                "isNaN", "parseInt", "parseFloat", "isFinite",
+                "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+            };
+            if (globals.count(name)) isDeclared = true;
+        }
+        std::string fallback = isDeclared ? name : "JS::Any()";
+        for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+            os << "(inFunction(JS::Any(u\"" << name << "\"), " << ctx.withObjectStack[i] << ") ? " << ctx.withObjectStack[i] << "[u\"" << name << "\"] : ";
+        }
+        os << fallback;
+        for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+            os << ")";
+        }
+        return os;
+    }
     os << name;
     return os;
 }
@@ -104,7 +132,48 @@ std::ostringstream& AssignementExpr::transpile(std::ostringstream& os, Transpile
         {"+=", "+"}, {"-=", "-"}, {"*=", "*"}, {"/=", "/"}, {"%=", "%"},
         {"&=", "&"}, {"|=", "|"}, {"^=", "^"},
     };
-    // treat as binary expression for compound assignments like a += b => a = a + b
+    if (!ctx.withObjectStack.empty()) {
+        if (auto* id = dynamic_cast<Identifier*>(left.get())) {
+            bool isDeclared = false;
+            Scope* s = ctx.currentScope;
+            while (s) {
+                if (s->vars.count(id->name)) { isDeclared = true; break; }
+                s = s->parent;
+            }
+            if (!isDeclared) {
+                static const std::unordered_set<std::string> globals = {
+                    "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                    "Math", "JSON", "console", "assert", "global",
+                    "NaN", "Infinity", "undefined",
+                    "isNaN", "parseInt", "parseFloat", "isFinite",
+                    "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                };
+                if (globals.count(id->name)) isDeclared = true;
+            }
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << "(inFunction(JS::Any(u\"" << id->name << "\"), " << ctx.withObjectStack[i] << ") ? JS::Any(" << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] = ";
+                if (opMap.contains(op)) {
+                    os << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] " << opMap.at(op) << " ";
+                }
+                right->transpile(os, ctx, indent);
+                os << ") : ";
+            }
+            if (isDeclared) {
+                os << "(" << id->name << " = ";
+                if (opMap.contains(op)) {
+                    os << id->name << " " << opMap.at(op) << " ";
+                }
+                right->transpile(os, ctx, indent);
+                os << ")";
+            } else {
+                os << "JS::Any()";
+            }
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            return os;
+        }
+    }
     left->transpile(os, ctx, indent);
     os << " = ";
     if (opMap.contains(op)) {
@@ -119,9 +188,106 @@ std::ostringstream& UnaryExpr::transpile(std::ostringstream& os, TranspileContex
     static const std::unordered_map<std::string, std::string> opMap = {
         {"typeof", "typeOf"}, {"delete", "del"}, {"void", "Void"},
     };
+    if (op == "delete" && !ctx.withObjectStack.empty()) {
+        if (auto* id = dynamic_cast<Identifier*>(expr.get())) {
+            bool isDeclared = false;
+            Scope* s = ctx.currentScope;
+            while (s) {
+                if (s->vars.count(id->name)) { isDeclared = true; break; }
+                s = s->parent;
+            }
+            if (!isDeclared) {
+                static const std::unordered_set<std::string> globals = {
+                    "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                    "Math", "JSON", "console", "assert", "global",
+                    "NaN", "Infinity", "undefined",
+                    "isNaN", "parseInt", "parseFloat", "isFinite",
+                    "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                };
+                if (globals.count(id->name)) isDeclared = true;
+            }
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << "(inFunction(JS::Any(u\"" << id->name << "\"), " << ctx.withObjectStack[i] << ") ? delProperty(" << ctx.withObjectStack[i] << ", JS::Any(u\"" << id->name << "\")) : ";
+            }
+            os << (isDeclared ? "JS::Any(false)" : "JS::Any()");
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            return os;
+        }
+    }
+    if ((op == "++" || op == "--") && !ctx.withObjectStack.empty()) {
+        if (auto* id = dynamic_cast<Identifier*>(expr.get())) {
+            bool isDeclared = false;
+            Scope* s = ctx.currentScope;
+            while (s) {
+                if (s->vars.count(id->name)) { isDeclared = true; break; }
+                s = s->parent;
+            }
+            if (!isDeclared) {
+                static const std::unordered_set<std::string> globals = {
+                    "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                    "Math", "JSON", "console", "assert", "global",
+                    "NaN", "Infinity", "undefined",
+                    "isNaN", "parseInt", "parseFloat", "isFinite",
+                    "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                };
+                if (globals.count(id->name)) isDeclared = true;
+            }
+            std::string one = "JS::Any(1)";
+            std::string op_plus = (op == "++") ? "+" : "-";
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << "(inFunction(JS::Any(u\"" << id->name << "\"), " << ctx.withObjectStack[i] << ") ? (" << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] = " << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] " << op_plus << " " << one << ", " << ctx.withObjectStack[i] << "[u\"" << id->name << "\"]" << ") : ";
+            }
+            if (isDeclared) {
+                os << "(" << op << id->name << ", " << id->name << ")";
+            } else {
+                os << "(JS::Any(), JS::Any())";
+            }
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            return os;
+        }
+    }
+    if (op == "typeof") {
+        os << "typeOf ";
+        if (ctx.withObjectStack.empty()) {
+            if (auto* id = dynamic_cast<Identifier*>(expr.get())) {
+                bool isDeclared = false;
+                Scope* s = ctx.currentScope;
+                while (s) {
+                    if (s->vars.count(id->name)) { isDeclared = true; break; }
+                    s = s->parent;
+                }
+                if (!isDeclared) {
+                    static const std::unordered_set<std::string> globals = {
+                        "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                        "Math", "JSON", "console", "assert", "global",
+                        "NaN", "Infinity", "undefined",
+                        "isNaN", "parseInt", "parseFloat", "isFinite",
+                        "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                    };
+                    if (globals.count(id->name)) isDeclared = true;
+                }
+                if (!isDeclared) {
+                    os << "JS::Any()";
+                    return os;
+                }
+            }
+        }
+        expr->transpile(os, ctx, indent);
+        return os;
+    }
     if (op == "void")
         os << "(";
-    os << (opMap.contains(op) ? opMap.at(op) : op);
+    if (op == "delete") {
+        os << "del ";
+    } else if (opMap.contains(op)) {
+        os << opMap.at(op);
+    } else {
+        os << op;
+    }
     expr->transpile(os, ctx, indent);
     if (op == "void")
         os << ")";
@@ -129,6 +295,41 @@ std::ostringstream& UnaryExpr::transpile(std::ostringstream& os, TranspileContex
 }
 
 std::ostringstream& PostfixExpr::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
+    if (!ctx.withObjectStack.empty()) {
+        if (auto* id = dynamic_cast<Identifier*>(expr.get())) {
+            bool isDeclared = false;
+            Scope* s = ctx.currentScope;
+            while (s) {
+                if (s->vars.count(id->name)) { isDeclared = true; break; }
+                s = s->parent;
+            }
+            if (!isDeclared) {
+                static const std::unordered_set<std::string> globals = {
+                    "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                    "Math", "JSON", "console", "assert", "global",
+                    "NaN", "Infinity", "undefined",
+                    "isNaN", "parseInt", "parseFloat", "isFinite",
+                    "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                };
+                if (globals.count(id->name)) isDeclared = true;
+            }
+            std::string one = "JS::Any(1)";
+            std::string plus = (op == "++") ? "+" : "-";
+            std::string minus = (op == "++") ? "-" : "+";
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << "(inFunction(JS::Any(u\"" << id->name << "\"), " << ctx.withObjectStack[i] << ") ? (" << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] = " << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] " << plus << " " << one << ", " << ctx.withObjectStack[i] << "[u\"" << id->name << "\"] " << minus << " " << one << ") : ";
+            }
+            if (isDeclared) {
+                os << "(" << id->name << op << ")";
+            } else {
+                os << "(JS::Any(), JS::Any())";
+            }
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            return os;
+        }
+    }
     expr->transpile(os, ctx, indent);
     os << op;
     return os;
@@ -174,6 +375,45 @@ std::ostringstream& MemberExpr::transpile(std::ostringstream& os, TranspileConte
 }
 
 std::ostringstream& CallExpr::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
+    if (!ctx.withObjectStack.empty()) {
+        if (auto* id = dynamic_cast<Identifier*>(callee.get())) {
+            bool isDeclared = false;
+            Scope* s = ctx.currentScope;
+            while (s) {
+                if (s->vars.count(id->name)) { isDeclared = true; break; }
+                s = s->parent;
+            }
+            if (!isDeclared) {
+                static const std::unordered_set<std::string> globals = {
+                    "Object", "Array", "Function", "String", "Number", "Boolean", "Date", "Error",
+                    "Math", "JSON", "console", "assert", "global",
+                    "NaN", "Infinity", "undefined",
+                    "isNaN", "parseInt", "parseFloat", "isFinite",
+                    "encodeURI", "decodeURI", "encodeURIComponent", "decodeURIComponent",
+                };
+                if (globals.count(id->name)) isDeclared = true;
+            }
+            std::string fallback = isDeclared ? id->name : "JS::Any()";
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << "(inFunction(JS::Any(u\"" << id->name << "\"), " << ctx.withObjectStack[i] << ") ? " << ctx.withObjectStack[i] << "[u\"" << id->name << "\"](";
+                for (size_t ai = 0; ai < arguments.size(); ++ai) {
+                    if (ai > 0) os << ", ";
+                    arguments[ai]->transpile(os, ctx, indent);
+                }
+                os << ") : ";
+            }
+            os << fallback << "(";
+            for (size_t ai = 0; ai < arguments.size(); ++ai) {
+                if (ai > 0) os << ", ";
+                arguments[ai]->transpile(os, ctx, indent);
+            }
+            os << ")";
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            return os;
+        }
+    }
     callee->transpile(os, ctx, indent);
     os << "(";
     for (size_t i = 0; i < arguments.size(); ++i) {
@@ -218,9 +458,28 @@ std::ostringstream& BlockStmt::transpile(std::ostringstream& os, TranspileContex
 std::ostringstream& VarDecl::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
     ctx.currentScope->declare(name);
     if (init) {
-        os << std::string(indent, ' ') << name << " = ";
-        init->transpile(os, ctx, indent);
-        os << ";\n";
+        if (!ctx.withObjectStack.empty()) {
+            for (int i = static_cast<int>(ctx.withObjectStack.size()) - 1; i >= 0; i--) {
+                os << std::string(indent, ' ') << "(inFunction(JS::Any(u\"" << name << "\"), " << ctx.withObjectStack[i] << ") ? JS::Any(" << ctx.withObjectStack[i] << "[u\"" << name << "\"] = ";
+                indent += 4;
+            }
+            init->transpile(os, ctx, indent);
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                indent -= 4;
+                os << ") : ";
+            }
+            os << "(" << name << " = ";
+            init->transpile(os, ctx, indent);
+            os << ")";
+            for (size_t i = 0; i < ctx.withObjectStack.size(); i++) {
+                os << ")";
+            }
+            os << ";\n";
+        } else {
+            os << std::string(indent, ' ') << name << " = ";
+            init->transpile(os, ctx, indent);
+            os << ";\n";
+        }
     }
     return os;
 }
@@ -373,7 +632,21 @@ std::ostringstream& ReturnStmt::transpile(std::ostringstream& os, TranspileConte
 }
 
 std::ostringstream& WithStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    throw std::runtime_error("with statement is not supported in transpilation and should be already caught during parsing.");
+    static size_t counter = 0;
+    std::string withVar = "_js_cmp_with" + std::to_string(counter++);
+
+    os << std::string(indent, ' ') << "{\n";
+    os << std::string(indent + 4, ' ') << "JS::Any " << withVar << " = ";
+    object->transpile(os, ctx, indent + 4);
+    os << ";\n";
+
+    std::string prevWith = ctx.withObjectStack.empty() ? "" : ctx.withObjectStack.back();
+    ctx.withObjectStack.push_back(withVar);
+    body->transpile(os, ctx, indent + 4);
+    ctx.withObjectStack.pop_back();
+
+    os << std::string(indent, ' ') << "}\n";
+    return os;
 }
 
 std::ostringstream& SwitchStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
