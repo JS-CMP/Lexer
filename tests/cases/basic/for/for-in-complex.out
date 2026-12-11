@@ -16,11 +16,11 @@ int main() {
     }));
     {
         // for-in loop transpiled by JS_CMP not optimize for now
-        JS::Any _js_cmp_keys1 = JS::Object::keys(Object, JS::Arguments::CreateArgumentsObject(std::vector<JS::Any>{a}));
-        size_t _js_cmp_keys_len1 = static_cast<size_t>(std::get<double>(_js_cmp_keys1[u"length"].getValue()));
-        for (size_t _js_cmp_i1 = 0; _js_cmp_i1 < _js_cmp_keys_len1; _js_cmp_i1++) 
+        JS::Any _js_cmp_keys0 = JS::Object::keys(Object, JS::Arguments::CreateArgumentsObject(std::vector<JS::Any>{a}));
+        size_t _js_cmp_keys_len0 = static_cast<size_t>(std::get<double>(_js_cmp_keys0[u"length"].getValue()));
+        for (size_t _js_cmp_i0 = 0; _js_cmp_i0 < _js_cmp_keys_len0; _js_cmp_i0++)
         {
-            b = _js_cmp_keys1[std::to_string(_js_cmp_i1)];
+            b = _js_cmp_keys0[std::to_string(_js_cmp_i0)];
 
             {
                 console[u"log"](b[u"a"], a[b[u"a"]]);

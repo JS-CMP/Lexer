@@ -320,9 +320,9 @@ Stmt::Ptr ContinueStmt::parse(Parser& parser) {
     if (parser.peek().type == TK_EOL || parser.match(TK_SEMICOLON)) {
         return std::make_unique<ContinueStmt>(std::string());
     }
-    parser.consume(TK_IDENTIFIER, "ContinueStmt", "Expected label after 'continue'.");
+    Token labelTok = parser.consume(TK_IDENTIFIER, "ContinueStmt", "Expected label after 'continue'.");
     parser.expectSemicolon("ContinueStmt", "Expected ';' after continue statement.");
-    return std::make_unique<ContinueStmt>(parser.previous().value);
+    return std::make_unique<ContinueStmt>(labelTok.value);
 }
 
 Stmt::Ptr BreakStmt::parse(Parser& parser) {
@@ -330,9 +330,9 @@ Stmt::Ptr BreakStmt::parse(Parser& parser) {
     if (parser.peek().type == TK_EOL || parser.match(TK_SEMICOLON)) {
         return std::make_unique<BreakStmt>(std::string());
     }
-    parser.consume(TK_IDENTIFIER, "BreakStmt", "Expected label after 'break'.");
+    Token labelTok = parser.consume(TK_IDENTIFIER, "BreakStmt", "Expected label after 'break'.");
     parser.expectSemicolon("BreakStmt", "Expected ';' after break statement.");
-    return std::make_unique<BreakStmt>(parser.previous().value);
+    return std::make_unique<BreakStmt>(labelTok.value);
 }
 
 Stmt::Ptr ReturnStmt::parse(Parser& parser) {
@@ -356,7 +356,12 @@ Stmt::Ptr ThrowStmt::parse(Parser& parser) {
 }
 
 Stmt::Ptr WithStmt::parse(Parser& parser) {
-    throw ParseError("[WithStmt] 'with' statements are not supported due to Strict Mode restrictions.");
+    parser.consume(TK_WITH, "WithStmt", "Expected 'with' keyword.");
+    parser.consume(TK_LPAREN, "WithStmt", "Expected '(' after 'with'.");
+    Expr::Ptr object = parser.parseExpression();
+    parser.consume(TK_RPAREN, "WithStmt", "Expected ')' after with expression.");
+    Stmt::Ptr body = parser.parseStatement();
+    return std::make_unique<WithStmt>(std::move(object), std::move(body));
 }
 
 Stmt::Ptr SwitchStmt::parse(Parser& parser) {

@@ -1,3 +1,30 @@
-// not handle by the lexer for now
-#include <iostream>
-int main() {std::cerr << "somethings was not handle" << std::endl; return 0;}
+#include "types/JsAny.hpp"
+#include "global/global.hpp"
+#include "types/objects/Types.hpp"
+#include "customOperators/CustomOperators.hpp"
+
+int main() {
+    JS::Any day;
+    day = JS::Any(3);
+    {
+        JS::Any _js_cmp_sw0 = day;
+        int _js_cmp_sw_match0 = -1;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(1))) _js_cmp_sw_match0 = 0;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(2))) _js_cmp_sw_match0 = 1;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(3))) _js_cmp_sw_match0 = 2;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(6))) _js_cmp_sw_match0 = 3;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(7))) _js_cmp_sw_match0 = 4;
+        switch (_js_cmp_sw_match0) {
+            case 0:
+            case 1:
+            case 2:
+            console[u"log"](JS::Any(u"weekday"));
+            break;
+            case 3:
+            case 4:
+            console[u"log"](JS::Any(u"weekend"));
+            break;
+        }
+    }
+    return 0;
+}

@@ -4,7 +4,7 @@
 #include "customOperators/CustomOperators.hpp"
 
 int main() {
-test:
-        console[u"log"](JS::Any(u"single statement"));
+    console[u"log"](JS::Any(u"single statement"));
+    test_exit: ;
     return 0;
 }

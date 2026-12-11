@@ -4,11 +4,14 @@
 #include "customOperators/CustomOperators.hpp"
 
 int main() {
-loop:
-    while (JS::Any(true)) 
-    {
-        console[u"log"](JS::Any(u"loop"));
-        break /* label: ; JS_CMP does not support labeled break for now */;
+while (JS::Any(true)) {
+
+        {
+            console[u"log"](JS::Any(u"loop"));
+            goto loop_exit;
+        }
+        loop_continue: ;
     }
+    loop_exit: ;
     return 0;
 }

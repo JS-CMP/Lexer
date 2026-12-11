@@ -1,3 +1,37 @@
-// not handle by the lexer for now
-#include <iostream>
-int main() {std::cerr << "somethings was not handle" << std::endl; return 0;}
+#include "types/JsAny.hpp"
+#include "global/global.hpp"
+#include "types/objects/Types.hpp"
+#include "customOperators/CustomOperators.hpp"
+
+int main() {
+    JS::Any x, y, a, b, func;
+    x = JS::Any(10);
+    y = JS::Any(20);
+    a = JS::Any(30);
+    b = JS::Any(0);
+    func = JS::Any(JS::InternalObject::create<JS::Function>([&](const JS::Any &thisArg, const JS::Any &arguments) -> JS::Any {
+
+        {
+            return JS::Any(40);
+        }
+        return JS::Any();
+    }, 0, u"func"));
+    {
+        JS::Any _js_cmp_sw0 = x + y;
+        int _js_cmp_sw_match0 = -1;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (a + b)) _js_cmp_sw_match0 = 0;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (func())) _js_cmp_sw_match0 = 1;
+        if (_js_cmp_sw_match0 == -1) _js_cmp_sw_match0 = 2;
+        switch (_js_cmp_sw_match0) {
+            case 0:
+            result = JS::Any(1);
+            break;
+            case 1:
+            result = JS::Any(2);
+            break;
+            case 2:
+            result = JS::Any(0);
+        }
+    }
+    return 0;
+}

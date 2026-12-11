@@ -1,3 +1,33 @@
-// not handle by the lexer for now
-#include <iostream>
-int main() {std::cerr << "somethings was not handle" << std::endl; return 0;}
+#include "types/JsAny.hpp"
+#include "global/global.hpp"
+#include "types/objects/Types.hpp"
+#include "customOperators/CustomOperators.hpp"
+
+int main() {
+    JS::Any x, y;
+    x = JS::Any(1);
+    y = JS::Any(10);
+    {
+        JS::Any _js_cmp_sw0 = x;
+        int _js_cmp_sw_match0 = -1;
+        if (_js_cmp_sw_match0 == -1 && _js_cmp_sw0 strictEq (JS::Any(1))) _js_cmp_sw_match0 = 0;
+        if (_js_cmp_sw_match0 == -1) _js_cmp_sw_match0 = 1;
+        switch (_js_cmp_sw_match0) {
+            case 0:
+            {
+                JS::Any _js_cmp_sw1 = y;
+                int _js_cmp_sw_match1 = -1;
+                if (_js_cmp_sw_match1 == -1 && _js_cmp_sw1 strictEq (JS::Any(10))) _js_cmp_sw_match1 = 0;
+                switch (_js_cmp_sw_match1) {
+                    case 0:
+                    console[u"log"](JS::Any(u"nested"));
+                    break;
+                }
+            }
+            break;
+            case 1:
+            console[u"log"](JS::Any(u"outer default"));
+        }
+    }
+    return 0;
+}
