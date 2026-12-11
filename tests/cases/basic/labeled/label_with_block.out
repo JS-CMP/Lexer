@@ -7,13 +7,13 @@ int main() {
     for (; ; ) 
     {
         console[u"log"](JS::Any(u"loop"));
-myLabel:
-        
+
         {
             console[u"log"](JS::Any(u"start"));
-            break /* label: ; JS_CMP does not support labeled break for now */;
+            goto myLabel_exit;
             console[u"log"](JS::Any(u"end"));
         }
+        myLabel_exit: ;
     }
     return 0;
 }

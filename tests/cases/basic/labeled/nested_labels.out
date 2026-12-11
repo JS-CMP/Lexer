@@ -5,18 +5,24 @@
 
 int main() {
     JS::Any i, j;
-outer:
-        for (i = JS::Any(0); i < JS::Any(3); i++) 
-    {
-inner:
-                for (j = JS::Any(0); j < JS::Any(3); j++) 
+    for (i = JS::Any(0); i < JS::Any(3); ) {
+
         {
-            if (i strictEq JS::Any(1) && j strictEq JS::Any(1)) 
-            {
-                break /* label: ; JS_CMP does not support labeled break for now */;
+            for (j = JS::Any(0); j < JS::Any(3); ) {
+
+                {
+                    if (i strictEq JS::Any(1) && j strictEq JS::Any(1)) 
+                    {
+                        goto outer_exit;
+                    }
+                    console[u"log"](i, j);
+                }
+                inner_continue: j++;
             }
-            console[u"log"](i, j);
+            inner_exit: ;
         }
+        outer_continue: i++;
     }
+    outer_exit: ;
     return 0;
 }
