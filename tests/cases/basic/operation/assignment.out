@@ -9,5 +9,14 @@ int main() {
     a = a + JS::Any(5);
     a = a - JS::Any(3);
     a = a * JS::Any(2);
+    a = a / JS::Any(4);
+    a = a % JS::Any(3);
+    a = a & JS::Any(4);
+    a = a | JS::Any(5);
+    a = a ^ JS::Any(4);
+    a = a << JS::Any(4);
+    a = a >> JS::Any(4);
+    a = a URightShift JS::Any(4);
+    console[u"log"](a);
     return 0;
 }
