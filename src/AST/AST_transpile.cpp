@@ -613,7 +613,6 @@ std::ostringstream& ForStmt::transpile(std::ostringstream& os, TranspileContext&
 }
 
 std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    static size_t varCounter = 0;
     // make something like that
     /*
     {
@@ -633,10 +632,10 @@ std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContex
         ctx.currentLoopLabel.clear();
     }
 
-    std::string keysVar = "_js_cmp_keys" + std::to_string(varCounter);
-    std::string indexVar = "_js_cmp_i" + std::to_string(varCounter);
-    std::string keysLenVar = "_js_cmp_keys_len" + std::to_string(varCounter);
-    varCounter++;
+    std::string keysVar = "_js_cmp_keys" + std::to_string(ctx.forInCounter);
+    std::string indexVar = "_js_cmp_i" + std::to_string(ctx.forInCounter);
+    std::string keysLenVar = "_js_cmp_keys_len" + std::to_string(ctx.forInCounter);
+    ctx.forInCounter++;
     os << std::string(indent, ' ') << "{\n";
     os << std::string(indent + 4, ' ') << "// for-in loop transpiled by JS_CMP not optimize for now\n";
     os << std::string(indent + 4, ' ') << "JS::Any " << keysVar << " = JS::Object::keys(Object, JS::Arguments::CreateArgumentsObject(std::vector<JS::Any>{";
@@ -704,8 +703,7 @@ std::ostringstream& ReturnStmt::transpile(std::ostringstream& os, TranspileConte
 }
 
 std::ostringstream& WithStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    static size_t counter = 0;
-    std::string withVar = "_js_cmp_with" + std::to_string(counter++);
+    std::string withVar = "_js_cmp_with" + std::to_string(ctx.withCounter++);
 
     os << std::string(indent, ' ') << "{\n";
     os << std::string(indent + 4, ' ') << "JS::Any " << withVar << " = ";
@@ -722,10 +720,9 @@ std::ostringstream& WithStmt::transpile(std::ostringstream& os, TranspileContext
 }
 
 std::ostringstream& SwitchStmt::transpile(std::ostringstream& os, TranspileContext& ctx, size_t indent) const {
-    static size_t counter = 0;
-    std::string swVar = "_js_cmp_sw" + std::to_string(counter);
-    std::string matchVar = "_js_cmp_sw_match" + std::to_string(counter);
-    counter++;
+    std::string swVar = "_js_cmp_sw" + std::to_string(ctx.switchCounter);
+    std::string matchVar = "_js_cmp_sw_match" + std::to_string(ctx.switchCounter);
+    ctx.switchCounter++;
 
     int defaultIndex = -1;
     for (size_t i = 0; i < cases.size(); i++) {

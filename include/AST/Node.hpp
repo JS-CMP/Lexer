@@ -36,6 +36,9 @@ struct TranspileContext {
     std::vector<std::string> withObjectStack;
     std::vector<std::string> labelStack;
     std::string currentLoopLabel;
+    size_t forInCounter = 0;
+    size_t switchCounter = 0;
+    size_t withCounter = 0;
 };
 
 class Node {
