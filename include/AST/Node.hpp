@@ -14,17 +14,23 @@ struct Scope {
     std::vector<std::string> order;
 
     bool declare(const std::string& name) {
-        if (vars.count(name)) return false;
+        if (vars.count(name)) {
+            return false;
+        }
         vars.insert(name);
         order.push_back(name);
         return true;
     }
 
     std::string emitVars() const {
-        if (order.empty()) return "";
+        if (order.empty()) {
+            return "";
+        }
         std::string result;
         for (size_t i = 0; i < order.size(); i++) {
-            if (i > 0) result += ", ";
+            if (i > 0) {
+                result += ", ";
+            }
             result += order[i];
         }
         return result;

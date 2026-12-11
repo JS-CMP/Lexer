@@ -643,7 +643,8 @@ std::ostringstream& ForInStmt::transpile(std::ostringstream& os, TranspileContex
     os << "}));\n";
     os << std::string(indent + 4, ' ') << "size_t " << keysLenVar << " = static_cast<size_t>(std::get<double>(" << keysVar << "[u\"length\"].getValue()));\n";
     os << std::string(indent + 4, ' ') << "for (size_t " << indexVar << " = 0; " << indexVar << " < " << keysLenVar << "; " << indexVar << "++) ";
-    os << "\n" << std::string(indent + 4, ' ') << "{\n";
+    os << "\n"
+       << std::string(indent + 4, ' ') << "{\n";
     VarDecl* varDecl;
     if ((varDecl = dynamic_cast<VarDecl*>(left.get()))) {
         os << std::string(indent + 8, ' ') << "JS::Any " << varDecl->name;
@@ -727,7 +728,10 @@ std::ostringstream& SwitchStmt::transpile(std::ostringstream& os, TranspileConte
     int defaultIndex = -1;
     for (size_t i = 0; i < cases.size(); i++) {
         SwitchCaseStmt* cs = dynamic_cast<SwitchCaseStmt*>(cases[i].get());
-        if (cs && cs->test == nullptr) { defaultIndex = static_cast<int>(i); break; }
+        if (cs && cs->test == nullptr) {
+            defaultIndex = static_cast<int>(i);
+            break;
+        }
     }
 
     os << std::string(indent, ' ') << "{\n";
